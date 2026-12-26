@@ -45,12 +45,19 @@ jobs:
             javap -p -c -cp "$MC_JAR" 'net.minecraft.network.PacketProcessor$ListenerAndPacket'
             echo "=== DebugScreenOverlay methods returning List ==="
             javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.DebugScreenOverlay | grep -E 'List|extract'
-            echo "=== DebugScreenOverlay.extractRenderState (bytecode) ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.DebugScreenOverlay | sed -n '/public void extractRenderState/,/private static java.lang.String formatChart/p' | head -120
             echo "=== Debug-related classes ==="
-            jar tf "$MC_JAR" | grep -i 'DebugScreen\|SystemInformation' | head -30
-            echo "=== Minecraft packetProcessor ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -i 'packetProcessor\|runAllTasks\|executeIfPossible'
+            jar tf "$MC_JAR" | grep 'net/minecraft/client/gui/components/debug/' | head -50
+            echo "=== DebugScreenEntryList ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList
+            echo "=== DebugScreenEntry ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntry
+            echo "=== Minecraft debugEntries / packetProcessor ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -i 'debugEntries\|packetProcessor\|runAllTasks\|executeIfPossible'
+            echo "=== processQueuedPackets callers ==="
+            for c in net.minecraft.client.Minecraft net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.network.Connection net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl net.minecraft.server.MinecraftServer net.minecraft.server.network.ServerCommonPacketListenerImpl; do
+              echo "--- $c"
+              javap -p -c -cp "$MC_JAR" "$c" 2>/dev/null | grep -B3 -A3 'processQueuedPackets\|packetProcessor' | head -30
+            done
             echo "=== BlockableEventLoop ==="
             javap -p -cp "$MC_JAR" net.minecraft.util.thread.BlockableEventLoop | grep -E 'runAllTasks|pendingRunnables|pollTask|executeIfPossible|class '
             echo "=== ResourceKey ==="
