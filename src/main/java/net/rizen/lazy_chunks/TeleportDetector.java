@@ -21,7 +21,7 @@ public class TeleportDetector {
         }
 
         Vec3 currentPos = mc.player.position();
-        String currentDim = String.valueOf(mc.level.dimension());
+        String currentDim = mc.level.dimension().identifier().toString();
 
         if (lastPosition != null && lastDimension != null) {
             if (!currentDim.equals(lastDimension)) {

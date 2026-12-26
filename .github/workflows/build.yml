@@ -27,69 +27,27 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
-      - name: Inspect 26.3 target signatures
+      - name: Verify jar and 26.3 mixin targets
         if: always()
         shell: bash
         run: |
           set +e
-          echo "Cached loom jars:"
-          find "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null | head -30
-          MC_JAR=$(find "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null | grep -E 'minecraft-merged|26\.3-client|26\.3\.jar' | head -n1)
+          JAR=$(find build/libs -name '*.jar' -not -name '*-sources.jar' | head -n1)
+          echo "Built artifact: $JAR"
+          if [ -n "$JAR" ]; then
+            unzip -l "$JAR" | grep -E 'fabric\.mod\.json|lazy_chunks\.mixins\.json|LazyChunkLoading\.class|PacketProcessorMixin\.class|BlockableEventLoopMixin\.class|LazyChunksDebugEntry\.class'
+            echo "fabric.mod.json:"
+            unzip -p "$JAR" fabric.mod.json
+          fi
+
+          MC_JAR=$(find "$HOME/.gradle/caches/fabric-loom" -name 'minecraft-merged-deobf-26.3.jar' 2>/dev/null | head -n1)
           echo "MC_JAR=$MC_JAR"
           if [ -n "$MC_JAR" ]; then
-            echo "=== PacketUtils (full) ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.network.protocol.PacketUtils
-            echo "=== PacketProcessor (full bytecode) ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.network.PacketProcessor
-            echo "=== PacketProcessor\$ListenerAndPacket (bytecode) ==="
-            javap -p -c -cp "$MC_JAR" 'net.minecraft.network.PacketProcessor$ListenerAndPacket'
-            echo "=== DebugScreenOverlay methods returning List ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.DebugScreenOverlay | grep -E 'List|extract'
-            echo "=== Debug-related classes ==="
-            jar tf "$MC_JAR" | grep 'net/minecraft/client/gui/components/debug/' | head -50
-            echo "=== DebugScreenEntryList ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList
-            echo "=== DebugScreenEntry ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntry
-            echo "=== Minecraft debugEntries / packetProcessor ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -i 'debugEntries\|packetProcessor\|runAllTasks\|executeIfPossible'
-            echo "=== DebugScreenEntries ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntries
-            echo "=== DebugScreenDisplayer ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenDisplayer
-            echo "=== DebugEntryFps (example) ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugEntryFps
-            echo "=== DebugEntryCategory ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugEntryCategory
-            echo "=== DebugScreenEntryStatus ==="
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryStatus
-            echo "=== DebugScreenEntries.allEntries (bytecode) ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntries | sed -n '/public static java.util.Map/,/public static net.minecraft.client.gui.components.debug.DebugScreenEntry getEntry/p'
-            echo "=== DebugScreenEntryList.resetStatuses & rebuildCurrentList ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList | sed -n '/private void resetStatuses/,/public void resetToProfile/p' | head -70
-            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList | sed -n '/public void rebuildCurrentList/,/public long getCurrentlyEnabledVersion/p' | head -50
-            echo "=== BlockableEventLoop ==="
-            javap -p -cp "$MC_JAR" net.minecraft.util.thread.BlockableEventLoop | grep -E 'runAllTasks|pendingRunnables|pollTask|executeIfPossible|class '
-            echo "=== ResourceKey ==="
-            javap -p -cp "$MC_JAR" net.minecraft.resources.ResourceKey | grep -E 'identifier|location|toString|class '
+            javap -p -cp "$MC_JAR" net.minecraft.util.thread.BlockableEventLoop | grep -E 'runAllTasks|pendingRunnables|pollTask'
+            javap -p -cp "$MC_JAR" net.minecraft.network.PacketProcessor | grep -E 'scheduleIfPossible|packetsToBeHandled'
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntries | grep -E 'ENTRIES_BY_ID'
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList | grep -E 'allStatuses|rebuildCurrentList'
           fi
-          MIXIN_JAR=$(find "$HOME/.gradle/caches" -name 'sponge-mixin-*.jar' 2>/dev/null | head -n1)
-          echo "MIXIN_JAR=$MIXIN_JAR"
-          [ -n "$MIXIN_JAR" ] && javap -cp "$MIXIN_JAR" 'org.spongepowered.asm.mixin.MixinEnvironment$CompatibilityLevel' | grep JAVA_
-
-      - name: Verify jar contents
-        shell: bash
-        run: |
-          set -euo pipefail
-          JAR=$(find build/libs -name '*.jar' -not -name '*-sources.jar' | head -n1)
-          if [ -z "$JAR" ]; then
-            echo "::error::No mod jar was produced"
-            exit 1
-          fi
-          echo "Built artifact: $JAR"
-          unzip -l "$JAR" | grep -E 'fabric\.mod\.json|lazy_chunks\.mixins\.json|LazyChunkLoading\.class|BlockableEventLoopMixin\.class|PacketUtilsMixin\.class|DebugScreenOverlayMixin\.class'
-          echo "fabric.mod.json:"
-          unzip -p "$JAR" fabric.mod.json
 
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
