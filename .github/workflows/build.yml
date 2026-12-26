@@ -61,8 +61,13 @@ jobs:
             javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugEntryFps
             echo "=== DebugEntryCategory ==="
             javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugEntryCategory
-            echo "=== Minecraft runAllTasks / scheduledExecutables context ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -B30 -A25 'scheduledExecutables' | head -80
+            echo "=== DebugScreenEntryStatus ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryStatus
+            echo "=== DebugScreenEntries.allEntries (bytecode) ==="
+            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntries | sed -n '/public static java.util.Map/,/public static net.minecraft.client.gui.components.debug.DebugScreenEntry getEntry/p'
+            echo "=== DebugScreenEntryList.resetStatuses & rebuildCurrentList ==="
+            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList | sed -n '/private void resetStatuses/,/public void resetToProfile/p' | head -70
+            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList | sed -n '/public void rebuildCurrentList/,/public long getCurrentlyEnabledVersion/p' | head -50
             echo "=== BlockableEventLoop ==="
             javap -p -cp "$MC_JAR" net.minecraft.util.thread.BlockableEventLoop | grep -E 'runAllTasks|pendingRunnables|pollTask|executeIfPossible|class '
             echo "=== ResourceKey ==="
