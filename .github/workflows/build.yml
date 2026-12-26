@@ -41,10 +41,14 @@ jobs:
             javap -p -c -cp "$MC_JAR" net.minecraft.network.protocol.PacketUtils
             echo "=== PacketProcessor (full bytecode) ==="
             javap -p -c -cp "$MC_JAR" net.minecraft.network.PacketProcessor
-            echo "=== PacketProcessor\$ListenerAndPacket ==="
-            javap -p -cp "$MC_JAR" 'net.minecraft.network.PacketProcessor$ListenerAndPacket'
-            echo "=== DebugScreenOverlay.extractLines (bytecode) ==="
-            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.DebugScreenOverlay | sed -n '/private void extractLines/,/private net.minecraft.server.level.ServerLevel getServerLevel/p' | head -120
+            echo "=== PacketProcessor\$ListenerAndPacket (bytecode) ==="
+            javap -p -c -cp "$MC_JAR" 'net.minecraft.network.PacketProcessor$ListenerAndPacket'
+            echo "=== DebugScreenOverlay methods returning List ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.DebugScreenOverlay | grep -E 'List|extract'
+            echo "=== DebugScreenOverlay.extractRenderState (bytecode) ==="
+            javap -p -c -cp "$MC_JAR" net.minecraft.client.gui.components.DebugScreenOverlay | sed -n '/public void extractRenderState/,/private static java.lang.String formatChart/p' | head -120
+            echo "=== Debug-related classes ==="
+            jar tf "$MC_JAR" | grep -i 'DebugScreen\|SystemInformation' | head -30
             echo "=== Minecraft packetProcessor ==="
             javap -p -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -i 'packetProcessor\|runAllTasks\|executeIfPossible'
             echo "=== BlockableEventLoop ==="
