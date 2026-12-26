@@ -27,6 +27,33 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
+      - name: Inspect 26.3 target signatures
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          echo "Cached loom jars:"
+          find "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null | head -30
+          MC_JAR=$(find "$HOME/.gradle/caches/fabric-loom" -name '*.jar' 2>/dev/null | grep -E 'minecraft-merged|26\.3-client|26\.3\.jar' | head -n1)
+          echo "MC_JAR=$MC_JAR"
+          if [ -n "$MC_JAR" ]; then
+            for c in \
+              net.minecraft.util.thread.BlockableEventLoop \
+              net.minecraft.network.protocol.PacketUtils \
+              net.minecraft.client.gui.components.DebugScreenOverlay \
+              net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket \
+              net.minecraft.network.protocol.game.ClientboundLightUpdatePacket \
+              net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket \
+              net.minecraft.resources.ResourceKey \
+              net.minecraft.client.Minecraft; do
+              echo "=== $c ==="
+              javap -p -cp "$MC_JAR" "$c" 2>&1 | grep -E 'runAllTasks|pendingRunnables|pollTask|executeIfPossible|ensureRunningOnSameThread|getSystemInformation|getFps|location\(|identifier\(|class ' | head -20
+            done
+          fi
+          MIXIN_JAR=$(find "$HOME/.gradle/caches" -name 'sponge-mixin-*.jar' 2>/dev/null | head -n1)
+          echo "MIXIN_JAR=$MIXIN_JAR"
+          [ -n "$MIXIN_JAR" ] && javap -cp "$MIXIN_JAR" 'org.spongepowered.asm.mixin.MixinEnvironment$CompatibilityLevel' | grep JAVA_
+
       - name: Verify jar contents
         shell: bash
         run: |

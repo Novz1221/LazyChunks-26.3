@@ -39,7 +39,7 @@ public abstract class BlockableEventLoopMixin {
         long maxTimeNanos = LazyChunkLoading.getMaxProcessingTimeNanos();
         long startTime = System.nanoTime();
 
-        while (self.pollTask()) {
+        while (((IBlockableEventLoopAccessor) self).lazychunks$pollTask()) {
             --taskLimit;
 
             if (taskLimit <= 0) {
