@@ -31,15 +31,14 @@ public abstract class PacketProcessorMixin {
             )
     )
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static boolean lazychunks$scheduleOnEventLoop(
+    private boolean lazychunks$scheduleOnEventLoop(
             Queue queue,
             Object entry,
-            PacketProcessor processor,
             PacketListener listener,
             Packet<?> packet
     ) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && processor == mc.packetProcessor()) {
+        if (mc != null && (Object) this == mc.packetProcessor()) {
             mc.executeIfPossible(new PacketRunnable(packet, () -> lazychunks$handlePacket(listener, packet)));
             return true;
         }
