@@ -30,8 +30,9 @@ public abstract class PacketProcessorMixin {
                     target = "Ljava/util/Queue;add(Ljava/lang/Object;)Z"
             )
     )
+    @SuppressWarnings({"rawtypes", "unchecked"})
     private static boolean lazychunks$scheduleOnEventLoop(
-            Queue<?> queue,
+            Queue queue,
             Object entry,
             PacketProcessor processor,
             PacketListener listener,
