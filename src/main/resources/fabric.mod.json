@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "lazy_chunks",
+	"version": "${version}",
+	"name": "LazyChunks",
+	"description": "Reduces stutters by spreading chunk loading across multiple frames",
+	"authors": [
+		"rizen"
+	],
+	"contact": {
+		"homepage": "https://modrinth.com/mod/lazy-chunks",
+		"sources": "https://github.com/Novz1221/LazyChunks-26.3",
+		"issues": "https://github.com/Novz1221/LazyChunks-26.3/issues"
+	},
+	"license": "LGPL-3.0",
+	"icon": "assets/lazy_chunks/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"net.rizen.lazy_chunks.LazyChunksMod"
+		]
+	},
+	"mixins": [
+		"lazy_chunks.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25"
+	}
+}

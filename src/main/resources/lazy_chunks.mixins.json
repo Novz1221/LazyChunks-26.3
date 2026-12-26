@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.rizen.lazy_chunks.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "accessor.IBlockableEventLoopAccessor",
+    "PacketUtilsMixin",
+    "BlockableEventLoopMixin",
+    "DebugScreenOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}
