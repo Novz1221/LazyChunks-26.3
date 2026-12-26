@@ -53,11 +53,16 @@ jobs:
             javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntry
             echo "=== Minecraft debugEntries / packetProcessor ==="
             javap -p -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -i 'debugEntries\|packetProcessor\|runAllTasks\|executeIfPossible'
-            echo "=== processQueuedPackets callers ==="
-            for c in net.minecraft.client.Minecraft net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.network.Connection net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl net.minecraft.server.MinecraftServer net.minecraft.server.network.ServerCommonPacketListenerImpl; do
-              echo "--- $c"
-              javap -p -c -cp "$MC_JAR" "$c" 2>/dev/null | grep -B3 -A3 'processQueuedPackets\|packetProcessor' | head -30
-            done
+            echo "=== DebugScreenEntries ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntries
+            echo "=== DebugScreenDisplayer ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenDisplayer
+            echo "=== DebugEntryFps (example) ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugEntryFps
+            echo "=== DebugEntryCategory ==="
+            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugEntryCategory
+            echo "=== Minecraft runAllTasks / scheduledExecutables context ==="
+            javap -p -c -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -B30 -A25 'scheduledExecutables' | head -80
             echo "=== BlockableEventLoop ==="
             javap -p -cp "$MC_JAR" net.minecraft.util.thread.BlockableEventLoop | grep -E 'runAllTasks|pendingRunnables|pollTask|executeIfPossible|class '
             echo "=== ResourceKey ==="
