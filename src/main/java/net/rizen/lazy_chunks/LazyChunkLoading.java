@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.rizen.lazy_chunks.config.LazyChunksConfig;
 import net.rizen.lazy_chunks.util.PacketRunnable;
+import net.rizen.lazy_chunks.util.BudgetPolicy;
 
 import java.util.Queue;
 
@@ -21,6 +22,7 @@ public class LazyChunkLoading {
     private static final int FRAME_TIME_HISTORY_SIZE = 30;
     private static final double[] frameTimeHistory = new double[FRAME_TIME_HISTORY_SIZE];
     private static int frameTimeHistoryIndex = 0;
+    private static int frameTimeSamples = 0;
     private static double averageFrameTime = 16.67;
     private static double frameTimeVariance = 0.0;
     private static int previousQueueDepth = 0;
@@ -51,8 +53,10 @@ public class LazyChunkLoading {
     }
 
     public static void recordFrameTime(double frameTimeMs) {
+        if (!Double.isFinite(frameTimeMs) || frameTimeMs < 0) return;
         frameTimeHistory[frameTimeHistoryIndex] = frameTimeMs;
         frameTimeHistoryIndex = (frameTimeHistoryIndex + 1) % FRAME_TIME_HISTORY_SIZE;
+        frameTimeSamples = Math.min(FRAME_TIME_HISTORY_SIZE, frameTimeSamples + 1);
 
         double sum = 0;
         double sumSq = 0;
@@ -60,12 +64,23 @@ public class LazyChunkLoading {
             sum += t;
             sumSq += t * t;
         }
-        averageFrameTime = sum / FRAME_TIME_HISTORY_SIZE;
-        frameTimeVariance = (sumSq / FRAME_TIME_HISTORY_SIZE) - (averageFrameTime * averageFrameTime);
+        averageFrameTime = sum / frameTimeSamples;
+        frameTimeVariance = Math.max(0, (sumSq / frameTimeSamples) - (averageFrameTime * averageFrameTime));
     }
 
     public static void recordProcessingTime(double timeMs) {
         lastProcessingTimeMs = timeMs;
+    }
+
+    public static void recordProcessed(int count) { lastProcessed = count; }
+
+    public static void resetDiagnostics() {
+        lastPendingTasks = 0;
+        lastWeight = 0;
+        lastBudget = 0;
+        lastProcessed = 0;
+        lastProcessingTimeMs = 0;
+        lastThrottled = false;
     }
 
     private static void updateQueueMetrics(int currentDepth) {
@@ -99,6 +114,7 @@ public class LazyChunkLoading {
 
     public static int getTaskCount(Queue<? extends Runnable> pendingTasks) {
         LazyChunksConfig config = LazyChunksConfig.getInstance();
+        resetDiagnostics();
 
         if (!config.lazyChunkLoadingEnabled) {
             lastThrottled = false;
@@ -113,6 +129,13 @@ public class LazyChunkLoading {
         }
 
         Runnable[] tasks = pendingTasks.toArray(new Runnable[0]);
+        double[] weights = new double[tasks.length];
+        for (int i = 0; i < tasks.length; i++) weights[i] = getChunkUpdateWeight(tasks[i]);
+        if (!BudgetPolicy.chunkOnly(weights)) {
+            // Never reorder packets or apply a chunk time cap to unrelated work.
+            lastPendingTasks = tasks.length;
+            return Integer.MAX_VALUE;
+        }
         double totalWeight = getTotalChunkWeight(tasks);
         int taskCount = tasks.length;
 
@@ -128,53 +151,31 @@ public class LazyChunkLoading {
         if (totalWeight < MIN_WEIGHT_THRESHOLD) {
             lastThrottled = false;
             lastBudget = totalWeight;
-            lastProcessed = taskCount;
             return Integer.MAX_VALUE;
         }
 
         if (fps >= config.fpsThreshold) {
             lastThrottled = false;
             lastBudget = totalWeight;
-            lastProcessed = taskCount;
             return Integer.MAX_VALUE;
         }
 
-        double maxWeight = config.baseWeightPerFrame * fps / config.targetFps;
+        double maxWeight = BudgetPolicy.budget(config.baseWeightPerFrame, fps, config.targetFps,
+                config.minimumBudget,
+                config.proactiveThrottling ? getStabilityMultiplier() : 1,
+                config.proactiveThrottling ? getQueueGrowthMultiplier() : 1,
+                config.teleportProtection ? TeleportDetector.getBudgetMultiplier() : 1);
 
-        if (config.proactiveThrottling) {
-            maxWeight *= getStabilityMultiplier();
-            maxWeight *= getQueueGrowthMultiplier();
-        }
-
-        if (config.teleportProtection) {
-            maxWeight *= TeleportDetector.getBudgetMultiplier();
-        }
-
-        maxWeight = Math.max(maxWeight, config.minimumBudget);
-
-        int limit = getCountForWeight(tasks, maxWeight);
+        int limit = BudgetPolicy.count(weights, maxWeight);
 
         lastThrottled = true;
         lastBudget = maxWeight;
-        lastProcessed = limit;
 
         return limit;
     }
 
-    private static int getCountForWeight(Runnable[] tasks, double maxWeight) {
-        double currentWeight = 0.0;
-
-        for (int i = 0; i < tasks.length; i++) {
-            double taskWeight = getChunkUpdateWeight(tasks[i]);
-
-            if (currentWeight + taskWeight > maxWeight && i > 0) {
-                return i;
-            }
-
-            currentWeight += taskWeight;
-        }
-
-        return tasks.length;
+    public static boolean isChunkTask(Runnable task) {
+        return getChunkUpdateWeight(task) > 0;
     }
 
     private static double getTotalChunkWeight(Runnable[] tasks) {

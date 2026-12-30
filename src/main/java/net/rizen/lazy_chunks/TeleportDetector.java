@@ -15,8 +15,7 @@ public class TeleportDetector {
         Minecraft mc = Minecraft.getInstance();
 
         if (mc.player == null || mc.level == null) {
-            lastPosition = null;
-            lastDimension = null;
+            reset();
             return;
         }
 

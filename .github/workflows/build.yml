@@ -27,27 +27,24 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
-      - name: Verify jar and 26.3 mixin targets
-        if: always()
+      - name: Verify packaged metadata and classes
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           JAR=$(find build/libs -name '*.jar' -not -name '*-sources.jar' | head -n1)
           echo "Built artifact: $JAR"
-          if [ -n "$JAR" ]; then
-            unzip -l "$JAR" | grep -E 'fabric\.mod\.json|lazy_chunks\.mixins\.json|LazyChunkLoading\.class|PacketProcessorMixin\.class|BlockableEventLoopMixin\.class|LazyChunksDebugEntry\.class'
-            echo "fabric.mod.json:"
-            unzip -p "$JAR" fabric.mod.json
-          fi
+          test -n "$JAR"
+          for ENTRY in fabric.mod.json lazy_chunks.mixins.json net/rizen/lazy_chunks/LazyChunkLoading.class net/rizen/lazy_chunks/util/BudgetPolicy.class net/rizen/lazy_chunks/mixin/PacketProcessorMixin.class; do
+            unzip -p "$JAR" "$ENTRY" > /dev/null
+          done
+          unzip -p "$JAR" fabric.mod.json
 
-          MC_JAR=$(find "$HOME/.gradle/caches/fabric-loom" -name 'minecraft-merged-deobf-26.3.jar' 2>/dev/null | head -n1)
-          echo "MC_JAR=$MC_JAR"
-          if [ -n "$MC_JAR" ]; then
-            javap -p -cp "$MC_JAR" net.minecraft.util.thread.BlockableEventLoop | grep -E 'runAllTasks|pendingRunnables|pollTask'
-            javap -p -cp "$MC_JAR" net.minecraft.network.PacketProcessor | grep -E 'scheduleIfPossible|packetsToBeHandled'
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntries | grep -E 'ENTRIES_BY_ID'
-            javap -p -cp "$MC_JAR" net.minecraft.client.gui.components.debug.DebugScreenEntryList | grep -E 'allStatuses|rebuildCurrentList'
-          fi
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazychunks-test-reports
+          path: build/reports/tests/
 
       - name: Upload mod jar
         uses: actions/upload-artifact@v4

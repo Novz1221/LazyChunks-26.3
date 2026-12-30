@@ -12,7 +12,9 @@ import java.nio.file.Path;
 public class LazyChunksConfig {
     private static LazyChunksConfig INSTANCE;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("lazy_chunks.json");
+    private static final class ConfigPath {
+        private static final Path VALUE = FabricLoader.getInstance().getConfigDir().resolve("lazy_chunks.json");
+    }
 
     /**
      * Enable or disable the Lazy Chunk Loading feature.
@@ -64,8 +66,8 @@ public class LazyChunksConfig {
     public boolean teleportProtection = true;
 
     /**
-     * Minimum weight budget - must be >= heaviest packet weight (2.6).
-     * Ensures at least one chunk packet is always processed to prevent stalls.
+     * Normal minimum weight budget, before teleport recovery is applied.
+     * The scheduler always allows one task even when it exceeds the budget.
      */
     public double minimumBudget = 3.0;
 
@@ -77,16 +79,19 @@ public class LazyChunksConfig {
     }
 
     public static LazyChunksConfig load() {
-        if (Files.exists(CONFIG_PATH)) {
+        if (Files.exists(ConfigPath.VALUE)) {
             try {
-                String json = Files.readString(CONFIG_PATH);
+                String json = Files.readString(ConfigPath.VALUE);
                 LazyChunksConfig config = GSON.fromJson(json, LazyChunksConfig.class);
                 if (config != null) {
-                    LazyChunksMod.LOGGER.info("Loaded config from {}", CONFIG_PATH);
+                    config.validate();
+                    LazyChunksMod.LOGGER.info("Loaded config from {}", ConfigPath.VALUE);
                     return config;
                 }
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 LazyChunksMod.LOGGER.error("Failed to load config", e);
+                // Preserve malformed user data rather than silently replacing it.
+                return new LazyChunksConfig();
             }
         }
 
@@ -96,10 +101,11 @@ public class LazyChunksConfig {
     }
 
     public void save() {
+        validate();
         try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(this));
-            LazyChunksMod.LOGGER.info("Saved config to {}", CONFIG_PATH);
+            Files.createDirectories(ConfigPath.VALUE.getParent());
+            Files.writeString(ConfigPath.VALUE, GSON.toJson(this));
+            LazyChunksMod.LOGGER.info("Saved config to {}", ConfigPath.VALUE);
         } catch (IOException e) {
             LazyChunksMod.LOGGER.error("Failed to save config", e);
         }
@@ -108,5 +114,17 @@ public class LazyChunksConfig {
     public static void reload() {
         INSTANCE = load();
         LazyChunksMod.LOGGER.info("Config reloaded");
+    }
+
+    public void validate() {
+        targetFps = Math.max(1, Math.min(1000, targetFps));
+        fpsThreshold = Math.max(1, Math.min(1000, fpsThreshold));
+        baseWeightPerFrame = clamp(baseWeightPerFrame, 0.05, 1000, 3);
+        maxFrameTimePercent = clamp(maxFrameTimePercent, 1, 20, 12);
+        minimumBudget = clamp(minimumBudget, 0.05, 1000, 3);
+    }
+
+    private static double clamp(double value, double min, double max, double fallback) {
+        return Double.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
     }
 }

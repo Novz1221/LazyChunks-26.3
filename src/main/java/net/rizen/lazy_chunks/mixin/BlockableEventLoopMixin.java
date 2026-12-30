@@ -5,6 +5,7 @@ import net.minecraft.util.thread.BlockableEventLoop;
 import net.rizen.lazy_chunks.mixin.accessor.IBlockableEventLoopAccessor;
 import net.rizen.lazy_chunks.LazyChunkLoading;
 import net.rizen.lazy_chunks.TeleportDetector;
+import net.rizen.lazy_chunks.config.LazyChunksConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -32,14 +33,29 @@ public abstract class BlockableEventLoopMixin {
 
         TeleportDetector.tick();
 
+        // OFF means the original vanilla implementation, not just unlimited weight.
+        if (!LazyChunksConfig.getInstance().lazyChunkLoadingEnabled) {
+            LazyChunkLoading.resetDiagnostics();
+            return;
+        }
+
         int taskLimit = LazyChunkLoading.getTaskCount(
                 ((IBlockableEventLoopAccessor) this).lazychunks$getPendingRunnables()
         );
 
+        // Mixed queues and high-FPS/low-load bypass must not retain our time cap.
+        if (!LazyChunkLoading.wasThrottled() || taskLimit <= 0) return;
+
         long maxTimeNanos = LazyChunkLoading.getMaxProcessingTimeNanos();
         long startTime = System.nanoTime();
 
-        while (((IBlockableEventLoopAccessor) self).lazychunks$pollTask()) {
+        int processed = 0;
+        while (taskLimit > 0) {
+            Runnable next = ((IBlockableEventLoopAccessor) self).lazychunks$getPendingRunnables().peek();
+            // A concurrent arrival of unrelated work is handled by vanilla.
+            if (next != null && !LazyChunkLoading.isChunkTask(next)) return;
+            if (!((IBlockableEventLoopAccessor) self).lazychunks$pollTask()) break;
+            processed++;
             --taskLimit;
 
             if (taskLimit <= 0) {
@@ -53,6 +69,7 @@ public abstract class BlockableEventLoopMixin {
 
         double processingTimeMs = (System.nanoTime() - startTime) / 1_000_000.0;
         LazyChunkLoading.recordProcessingTime(processingTimeMs);
+        LazyChunkLoading.recordProcessed(processed);
 
         ci.cancel();
     }
